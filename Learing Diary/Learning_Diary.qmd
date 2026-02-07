@@ -1,0 +1,107 @@
+---
+title: "Learning Diary"
+format: html
+editor: visual
+author: Amit Kumar (24236930)
+embed-resources: true
+toc: true
+theme: flatly
+---
+
+### Diary Entry 1
+
+**Date:** 15 March 2025\
+**Problem Statement:** I initially wanted to continue working with the Black Friday Sales dataset that I used in Assignment 1. However, I soon realized that the data was limited to a single day, making it unsuitable for a more in-depth and broader analysis.
+
+**Solution:** After spending time exploring alternative datasets on websites like Kaggle and data.gov.ie, I decided to switch the topic completely and explore movie datasets, which provided more variables and potential for statistical modelling. This decision helped expand the scope of my analysis significantly.
+
+------------------------------------------------------------------------
+
+### Diary Entry 2
+
+**Date:** 18 March 2025\
+**Problem Statement:** I struggled to find three compatible datasets that could be joined meaningfully. I initially found traffic datasets from data.gov.ie but they were either too small or lacked useful features to be merged.
+
+**Solution:** After days of research and exploration, I found three datasets that could be joined using movie titles:
+
+-   The Movies Dataset from Kaggle (contains movie metadata)
+
+-   An Awards Dataset (contains Oscars, wins, and nominations)
+
+-   Bechdel Test Dataset from FiveThirtyEight (captures gender representation) These datasets gave me financial, critical, and gender-related dimensions to work with.
+
+------------------------------------------------------------------------
+
+### Diary Entry 3
+
+**Date:** 18 March 2025\
+**Problem Statement:** I tried working with Netflix-only movie datasets, but these lacked financial data such as budget or gross revenue, which are important for my analysis.
+
+**Solution:** I dropped the Netflix data idea and stuck with the three datasets mentioned above. They were diverse and rich in variables, allowing me to explore meaningful relationships such as revenue vs. gender representation, or Oscar awards vs. audience ratings.
+
+------------------------------------------------------------------------
+
+### Diary Entry 4
+
+**Date:** 19 March 2025\
+**Problem Statement:** I had trouble creating graphs using Plotly in R. Some graphs were not displaying as expected and I struggled with formatting tooltips and axes labels.
+
+**Solution:** I used resources like Stack Overflow and also asked ChatGPT (Generative AI) for help with Plotly syntax. It helped me understand how to customize markers, hover text, and layout formatting. I eventually got the visualizations working smoothly.
+
+------------------------------------------------------------------------
+
+### Diary Entry 5
+
+**Date:** 19 March 2025\
+**Problem Statement:** I wanted to try something new and used the Leaflet package to map average movie revenue by country. However, I faced issues joining my country-based data with world coordinates.
+
+**Solution:** I learned about the `countrycode` package and used it to standardize country names. I also used the `maps::world.cities` dataset to get longitude and latitude. After debugging some mismatches and missing coordinates, the interactive map was finally working.
+
+------------------------------------------------------------------------
+
+### Diary Entry 6
+
+**Date:** 21 March 2025\
+**Problem Statement:** When building Model 3 (GLM: Gross \~ Bechdel Result + Genre + Month), I encountered issues with factor levels and formula building. R would throw errors related to incorrect factor usage or too many levels.
+
+**Solution:** I solved this by dynamically checking the number of levels using `sapply()` and building the formula conditionally. This ensured that only valid variables with multiple categories were used. It made the model more robust and avoided runtime errors.
+
+------------------------------------------------------------------------
+
+### Diary Entry 7
+
+**Date:** 21 March 2025\
+**Problem Statement:** Creating the Mermaid diagram gave me a syntax error, and I couldn’t figure out why it wouldn't render in my HTML file.
+
+**Solution:** I looked up Mermaid syntax examples on Quarto documentation and corrected the formatting. I used erDiagram and enclosed nodes in proper brackets, ensuring arrows were drawn correctly between dataset loading, cleaning, joining, and analysis stages.
+
+------------------------------------------------------------------------
+
+### Diary Entry 8
+
+**Date:** 23 March 2025\
+**Problem Statement:** Writing the conclusions and learning diary was challenging as I wasn’t sure how to reflect on everything I did over the past weeks.
+
+**Solution:** I broke down my experiences into small problems and solutions. This made it easier to recall my learning journey and align it with the MS5130 learning outcomes, including dataset combination, modelling, and visualization.
+
+------------------------------------------------------------------------
+
+### Final Reflection:
+
+This project pushed me to apply almost everything we learned in MS5130: importing datasets, joining them with `dplyr`, converting data types, using Plotly and Leaflet for visualization, and building GLMs for analysis. I faced many technical issues, especially with data merging and interactive plotting, but I was able to overcome them through trial-and-error, online help, and tools like GAI. I now feel more confident in using R for solving real-world analytical problems, and I believe I’ve developed strong resourcefulness as a student of applied analytics.
+
+------------------------------------------------------------------------
+
+**Learning Outcomes :**
+
+1.  I used various data types (characters, numerics, factors, dates) in R.
+
+2.  I built and tested three statistical models.
+
+3.  I used open-source packages like `plotly`, `leaflet`, `lubridate`, and `countrycode`.
+
+4.  I merged three datasets using joins and reshaped variables.
+
+5.  I created multiple interactive visualizations.
+
+6.  I explored and analysed social/business problems like gender representation and financial performance in movies.

@@ -1,0 +1,775 @@
+---
+title: "MS5130 Assignment_2"
+format: html
+editor: visual
+author: Amit Kumar (24236930)
+embed-resources: true
+toc: true
+theme: flatly
+code-fold: true
+---
+
+# Analysis of Movie Success
+
+## **Introduction**
+
+In this project, I analysed data from three different movie-related datasets — movies, awards, and Bechdel test results — to explore patterns and trends in the film industry. The goal was to understand what factors influence a movie’s financial success (gross revenue) and audience reception (IMDb ratings).
+
+I began by cleaning and combining the datasets, followed by both **descriptive analysis** (like correlations, trends, and visual plots) and **inferential analysis** using regression models. The descriptive part helped me observe interesting patterns, such as the popularity of certain genres or how movies perform based on gender representation. Then, I used regression models to test these relationships more formally and find out if they are statistically significant.
+
+## Datasets Used in This Project
+
+To conduct a meaningful and well-rounded analysis of the film industry, I selected and combined **three complementary datasets**. Each one contributes unique dimensions of information—ranging from movie metadata, to awards and accolades, to gender representation using the Bechdel Test. Together, they allow for both descriptive and inferential analysis that goes beyond surface-level insights.
+
+### **Movies Dataset** (`movies.csv`)
+
+-   **Source**: [Kaggle – Movies Dataset by Daniel](https://www.kaggle.com/datasets/danielgrijalvas/movies)
+
+-   **Size**: 7,668 movies
+
+-   **Years Covered**: Roughly 1980 to 2016
+
+-   **Columns Used**:
+
+    -   `Title` – Name of the movie
+
+    -   `rating` – Certification like PG, R, etc.
+
+    -   `genre` – Main genre of the movie (e.g., Comedy, Action)
+
+    -   `year` – Year of release
+
+    -   `released` – Actual release date
+
+    -   `score` – IMDb rating
+
+    -   `votes` – Number of user votes on IMDb
+
+    -   `director`, `writer`, `star` – Key people involved
+
+    -   `country` – Country of origin
+
+    -   `budget`, `gross` – Budget and worldwide box office revenue
+
+    -   `company` – Production studio
+
+    -   `runtime` – Length of the movie in minutes
+
+    \
+    This dataset forms the **backbone** of the analysis. It gives us a wide view of each movie's characteristics, financial metrics, and reception. We use it to explore trends over time, financial outcomes, relationships between budget and performance, and more.
+
+------------------------------------------------------------------------
+
+### **Awards Dataset** (`award_data.csv`)
+
+-   **Source**: [Kaggle – Top 500–600 Movies of Each Year (1960–2024)](https://www.kaggle.com/datasets/raedaddala/top-500-600-movies-of-each-year-from-1960-to-2024)
+
+-   **Size**: Over 33,000 movies
+
+-   **Years Covered**: 1960 to 2024
+
+-   **Columns Used**:
+
+    -   `Title` – Movie name (used for merging)
+
+    -   `gross_US_Canada` – North American box office gross
+
+    -   `wins`, `nominations`, `oscars` – Awards won and nominations received, including Oscars
+
+    \
+    By merging this with the base movie data, we gain insights into how awards relate to both audience ratings and financial success. For example, we can analyze whether Oscar-winning films perform better, or if award recognition correlates with higher IMDb scores.
+
+------------------------------------------------------------------------
+
+### **Bechdel Test Dataset** (`bechdel_data.csv`)
+
+-   **Source**: [FiveThirtyEight via GitHub](https://github.com/fivethirtyeight/data/tree/master/bechdel)
+
+-   **Size**: \~1,800 movies
+
+-   **Columns Used**:
+
+    -   `Title` – Movie title
+
+    -   `clean_test` – Categorical result describing why a film passed or failed the Bechdel Test
+
+    -   `binary` – Simplified PASS/FAIL indicator of Bechdel compliance
+
+    -   `bechdel_pass` – A derived logical column (TRUE if passed)
+
+    This dataset introduces a **social lens** to the analysis—specifically, **gender representation**. The Bechdel Test checks if a movie includes:
+
+-   At least two named women,
+
+-   Who talk to each other,
+
+-   About something other than a man.
+
+By joining this with the main dataset, we can explore whether movies that pass the Bechdel Test perform differently in terms of ratings, box office gross, or even awards. It also allows us to track how representation has evolved over time and across genres.
+
+## Loading Required R Libraries
+
+Before starting any data analysis project in R, it's important to load the necessary libraries (or packages) that provide useful functions and tools for data handling, transformation, visualization, and modeling. In this section, I load several essential libraries that will support the entire analysis process of this assignment.
+
+```{r message=FALSE, warning=FALSE}
+library(readr)
+library(tidyr)
+library(dplyr)
+library(lubridate)
+library(scales) 
+library(fuzzyjoin)
+library(plotly)
+library(leaflet)
+library(countrycode)
+```
+
+## Loading and Preparing the Movies Dataset Movie Dataset
+
+To begin our analysis, we load the main dataset containing detailed metadata about thousands of movies, including information like genre, director, country, IMDb score, runtime, and financial performance (budget and gross revenue). It is essential to structure this data correctly to ensure accurate analysis later on. Using `read_csv()`, we import the dataset and then apply `mutate()` to explicitly cast each column into its appropriate data type—such as converting numerical columns to `numeric`, categorical fields to `factor`, and dates into proper `Date` objects. This data typing step is important to prevent issues during calculations, visualizations, or model fitting later.
+
+Lastly, we rename the column `name` to `Title` so it aligns with the naming convention used in our other datasets (awards and Bechdel test data). This standardization allows us to join datasets seamlessly on the movie title later. We then use `glimpse()` to check that our cleaned dataset has been loaded correctly and that the column types are as expected.
+
+```{r message=FALSE, warning=FALSE}
+# Load Movies Dataset
+movies <- read_csv("datasets/movies.csv") %>%
+  
+
+  # Cast columns into suitable data types
+  mutate(
+    name = as.character(name),
+    rating = as.factor(rating),
+    genre = as.factor(genre),
+    year = as.integer(year),
+    released = as.Date(released, format = ""),
+    score = as.numeric(score),
+    votes = as.integer(votes),
+    director = as.factor(director),
+    writer = as.factor(writer),
+    star = as.factor(star),
+    country = as.factor(country),
+    budget = as.numeric(budget),
+    gross = as.numeric(gross),
+    company = as.factor(company),
+    runtime = as.integer(runtime)
+  )
+
+# renaming the movie name column to Title for standardisation 
+movies <- movies %>%
+rename(Title = "name")
+
+# Preview the movies dataset structure
+glimpse(movies)
+
+```
+
+## Award Dataset
+
+To enhance the scope of this project beyond just financial and genre-based analysis, we integrate award-related data using a secondary dataset containing information about Oscar wins, nominations, and box office performance in the U.S. and Canada. This dataset includes hundreds of notable films from 1960 to 2024. Since our focus is on evaluating the impact of awards and recognition on a movie’s success, we only select the most relevant columns—`wins`, `nominations`, `oscars`, and `gross_US_Canada`. These fields are then explicitly cast into appropriate types to ensure they're ready for numerical operations and comparisons in the analysis.
+
+```{r message=FALSE, warning=FALSE}
+# Load Awards Dataset
+awards <- read_csv("datasets/award_data.csv") %>%
+  
+  # Select only relevant columns for analysis
+  select(Title, gross_US_Canada, wins, nominations, oscars) %>%
+  
+  # Cast to suitable data types
+  mutate(
+    Title = as.character(Title),
+    gross_US_Canada = as.numeric(gross_US_Canada),
+    wins = as.integer(wins),
+    nominations = as.integer(nominations),
+    oscars = as.integer(oscars)
+  )
+
+# Preview awards dataset
+glimpse(awards)
+
+```
+
+## Bechdel Dataset
+
+In order to introduce a **social perspective** into the movie analysis, I incorporated a third dataset that evaluates gender representation using the **Bechdel Test**. The Bechdel Test is a widely discussed measure that checks whether a movie features at least two named women who talk to each other about something other than a man. From this dataset, I selected three essential columns: `title`, `clean_test`, and `binary`. The `clean_test` column provides a more descriptive reason for a pass or fail, while `binary` gives a simplified result (PASS/FAIL) which is easier to analyze statistically. These columns are converted to appropriate types—`factor` for categorical interpretation—and the movie title is renamed to `Title` to ensure consistency across all datasets for future merging. I also created a new logical column called `bechdel_pass`, which simplifies the binary result into a TRUE/FALSE format for ease of grouping and visualization later in the analysis.
+
+```{r message=FALSE, warning=FALSE}
+# Load Bechdel Test Dataset
+bechdel <- read_csv("datasets/bechdel_data.csv") %>%
+  
+  # Select required columns: title, clean_test, binary
+  select(title, clean_test, binary) %>%
+  
+  # Cast columns to proper datatypes
+  mutate(
+    title = as.character(title),
+    clean_test = as.factor(clean_test),
+    binary = as.factor(binary) # pass/fail binary status
+  )
+
+# renaming the movie title column to Title for standardisation 
+bechdel <- bechdel %>%
+rename(Title = "title")
+
+# Preview bechdel dataset
+glimpse(bechdel)
+
+
+bechdel <- bechdel %>%
+  mutate(bechdel_pass = if_else(binary == "PASS", TRUE, FALSE))
+```
+
+Before merging the three datasets, it is important to ensure that the common key used to join them—`Title`—is in a standardized format across all files. To address this, I converted all movie titles in the `movies`, `awards`, and `bechdel` datasets to **lowercase** using `mutate()`and `tolower()`.
+
+```{r}
+
+movies <- movies %>%
+  mutate(Title = tolower(Title))
+
+awards <- awards %>%
+  mutate(Title = tolower(Title))
+
+
+bechdel <- bechdel %>%
+  mutate(Title = tolower(Title))
+
+```
+
+## Joining Datasets
+
+## ERD
+
+```{mermaid}
+erDiagram
+    MOVIES ||--o{ AWARDS : "has"
+    MOVIES ||--o{ BECHDEL : "has"
+
+    MOVIES {
+        string Title PK
+        string Rating
+        string Genre
+        int Year
+        date Released
+        float Score
+        int Votes
+        string Director
+        string Writer
+        string Star
+        string Country
+        float Budget
+        float Gross
+        string Company
+        int Runtime
+    }
+
+    AWARDS {
+        string Title FK
+        float Gross_US_Canada
+        int Wins
+        int Nominations
+        int Oscars
+    }
+
+    BECHDEL {
+        string Title FK
+        string Clean_Test
+        string Binary
+        boolean Bechdel_Pass
+    }
+```
+
+I used `left_join()` from the `dplyr` package to merge the datasets sequentially. First, I joined the `awards` data to the main `movies` dataset using the `Title` column. This ensures that we retain all the movies from the primary dataset, even if some do not have award information. Next, I merged in the `bechdel` dataset the same way, again using a left join to preserve as many rows as possible. 
+
+```{r message=FALSE, warning=FALSE}
+movie_data <- movies %>%
+  left_join(awards, by = "Title")
+
+movie_data <- movie_data %>%
+  left_join(bechdel, by = "Title")
+```
+
+To ensure the quality of our merged dataset, I first removed any rows with missing values using `drop_na()`, as incomplete data can lead to inaccurate results during analysis. Then, I used `distinct()` to eliminate any duplicate entries, making sure each movie appears only once. 
+
+```{r message=FALSE, warning=FALSE}
+
+#  Remove rows with any null values to clean the dataset
+movie_data <- movie_data %>%
+ drop_na()
+
+#  Remove duplicates if any exist in the dataset
+movie_data <- movie_data %>%
+  distinct()
+```
+
+## EDA
+
+## Budget vs. Gross Revenue
+
+In this section, I wanted to check if movies with bigger budgets tend to earn more money at the box office. I first calculated the **correlation** between the budget and gross revenue to see how strongly they are related. A higher correlation means the two are closely linked.
+
+```{r message=FALSE, warning=FALSE}
+# Budget vs. Gross Revenue (Correlation and Scatter Plot)
+correlation <- cor(movie_data$budget, movie_data$gross, use = "complete.obs")
+cat("Correlation between Budget and Gross:", round(correlation, 3), "\n")
+
+budget_gross_plot <- plot_ly(movie_data, 
+                             x = ~budget, 
+                             y = ~gross, 
+                             type = 'scatter', 
+                             mode = 'markers',
+                             marker = list(color = '#89CFF0', opacity = 0.6),
+                             text = ~Title,
+                             hoverinfo = 'text+x+y') %>%
+  layout(title = 'Budget vs. Gross Revenue',
+         xaxis = list(title = 'Budget (USD)', tickformat = "$,"),
+         yaxis = list(title = 'Gross Revenue (USD)', tickformat = "$,"))
+budget_gross_plot
+```
+
+This chart explores whether higher movie budgets lead to higher box office earnings. While the scatter plot appears tightly clustered due to similar budget and revenue values, the **correlation coefficient of 0.695** suggests a **strong positive relationship** overall. This means that, in general, movies with larger budgets tend to earn more.
+
+However, there are **notable exceptions**. For example, *The Lion King* earned extremely high revenue despite having a relatively small budget, while *Superman Returns* had a massive budget but did not perform as well at the box office. These examples show that a high budget doesn't always guarantee success, and low-budget films can sometimes outperform expectations.
+
+## Global Movie Production and Revenue Distribution
+
+In this section, I wanted to understand how different countries contribute to the film industry in terms of **quantity of movies produced** and their **average gross revenue**. To explore this, I created an interactive world map using the `leaflet`package.
+
+First, I grouped the dataset by country and calculated two key values:
+
+-   The **number of movies** produced by each country
+
+-   The **average gross revenue** earned by those movies
+
+Then, I matched each country with geographic coordinates and plotted them on a world map. Each circle on the map represents a country:
+
+-   The **size** of the circle shows how many movies that country produced
+
+-   The **color** of the circle shows the average revenue, with darker shades indicating higher earnings
+
+```{r message=FALSE, warning=FALSE}
+# Aggregate data by country
+geo_data <- movie_data %>%
+  group_by(country) %>%
+  summarise(
+    movie_count = n(),
+    avg_gross = mean(gross, na.rm = TRUE)
+  ) %>%
+  ungroup()
+
+# Standardize country names for accuracy
+geo_data$country_standard <- countrycode(geo_data$country, 
+                                         origin = 'country.name', 
+                                         destination = 'country.name')
+
+# Get accurate latitude and longitude coordinates for each country
+world_cities <- maps::world.cities %>%
+  group_by(country.etc) %>%
+  summarise(lat = mean(lat), lng = mean(long))
+
+# Join datasets and remove missing coordinates
+geo_data <- geo_data %>%
+  left_join(world_cities, by = c("country_standard" = "country.etc")) %>%
+  drop_na(lat, lng)
+
+# Define clear color palette for average gross revenue
+palette <- colorNumeric(
+  palette = "YlOrRd",
+  domain = geo_data$avg_gross
+)
+
+# Create Leaflet Map with improved readability
+leaflet(geo_data) %>%
+  addProviderTiles(providers$CartoDB.Positron) %>%
+  
+  # Add clearly readable circle markers
+  addCircleMarkers(
+    ~lng, ~lat,
+    radius = ~sqrt(movie_count)*2, # clearly scales marker sizes
+    color = "white",
+    weight = 1,
+    fillColor = ~palette(avg_gross),
+    fillOpacity = 0.8,
+    popup = ~paste0(
+      "<b>", country_standard, "</b><br>",
+      "🎬 Movies Produced: ", movie_count, "<br>",
+      "💰 Average Gross: $", formatC(avg_gross, format="f", big.mark=",", digits=0)
+    )
+  ) %>%
+  
+  # Add a clear legend
+  addLegend(
+    "bottomright",
+    pal = palette,
+    values = ~avg_gross,
+    title = "Average Gross Revenue (USD)",
+    opacity = 0.8
+  )
+
+```
+
+From the map, we can see that **North America** (especially the U.S.), **parts of Europe**, and **Oceania (e.g., New Zealand)**have strong movie industries. Interestingly, New Zealand shows a very high average gross—likely due to a few high-earning films like *The Lord of the Rings* series being produced there.
+
+## Popularity of Movie Genres Over Time
+
+This chart shows how the popularity of different **movie genres** has changed over the years. To do this, I grouped the data by **year** and **genre**, and then calculated how many movies were made in each genre every year.
+
+```{r message=FALSE, warning=FALSE}
+# 2. Genre Trends Over Time
+genre_time <- movie_data %>%
+  group_by(year, genre) %>%
+  summarise(count = n(), avg_gross = mean(gross, na.rm = TRUE)) %>%
+  ungroup()
+
+genre_trend_plot <- plot_ly(genre_time, x = ~year, y = ~count, color = ~genre,
+                            colors = "Pastel1", type = 'scatter', mode = 'lines+markers') %>%
+  layout(title = 'Popularity of Movie Genres Over Time',
+         xaxis = list(title = 'Year'),
+         yaxis = list(title = 'Number of Movies'))
+genre_trend_plot
+
+```
+
+The resulting **line chart** helps us spot trends across decades. For example, we can see that:
+
+-   **Action movies** saw a major rise in the early 2000s, peaking around 2010.
+
+-   **Comedy and drama** have remained popular and fairly consistent over time.
+
+-   Some genres like **fantasy** and **animation** remained low in earlier decades but saw a small boost more recently.
+
+-   Other genres such as **horror** and **thriller** stayed more niche with fewer movies made annually.
+
+These patterns may reflect shifts in audience preferences, advancements in film technology (like CGI for fantasy and action), or trends in global storytelling.
+
+## IMDb Ratings vs. Box Office Revenue
+
+In this section, I wanted to explore whether movies with higher **IMDb scores** also tend to earn more **box office revenue**. The scatter plot above shows each movie's rating (x-axis) plotted against its total gross revenue (y-axis).
+
+```{r message=FALSE, warning=FALSE}
+# Do Movies with Higher IMDb Scores Actually Generate More Revenue?
+plot_ly(movie_data, x=~score, y=~gross, mode='markers',
+        marker=list( opacity=0.7),
+        text=~paste(Title, "<br>Score:", score, "<br>Gross:", dollar(gross))) %>%
+  layout(title="IMDb Ratings vs. Box Office Revenue",
+         xaxis=list(title="IMDb Rating"),
+         yaxis=list(title="Gross Revenue (USD)", tickformat="$,"))
+
+```
+
+From the graph, we can observe a **loose upward trend**, meaning that movies with better ratings often do make more money—but it's not a perfect rule. Many films with ratings between **6 and 8** tend to dominate the higher revenue zones, while lower-rated films (below 5) usually earn less.
+
+That said, the spread of data points also reveals **exceptions**—some low-rated films earned big, and some highly-rated ones didn't make much. This suggests that while quality (as rated by audiences) may contribute to financial success, **other factors like marketing, franchise popularity, release timing, and genre also play a huge role**.
+
+## Directors' Impact on Movie Success
+
+In this part of the analysis, I wanted to investigate whether certain directors consistently produce commercially successful movies. To do this, I grouped the data by director and calculated the **average gross revenue**, **average IMDb score**, **total award wins**, and the **number of movies** they directed.
+
+```{r message=FALSE, warning=FALSE}
+#  Directors' Impact on Movie Success
+top_directors <- movie_data %>%
+  group_by(director) %>%
+  summarise(avg_gross = mean(gross, na.rm = TRUE),
+            avg_score = mean(score, na.rm = TRUE),
+            total_wins = sum(wins, na.rm = TRUE),
+            total_movies = n()) %>%
+  arrange(desc(avg_gross)) %>%
+  slice(1:15)
+
+director_plot <- plot_ly(top_directors, 
+                         x = ~reorder(director, avg_gross), 
+                         y = ~avg_gross,
+                         type = 'bar',
+                         marker = list(color = '#FFB6C1')) %>%
+  layout(title = 'Top 15 Directors by Average Gross Revenue',
+         xaxis = list(title = 'Director'),
+         yaxis = list(title = 'Average Gross (USD)', tickformat = "$,"),
+         margin = list(b = 100),
+         autosize = TRUE) %>%
+  layout(xaxis = list(tickangle = -45))
+director_plot
+```
+
+The bar chart above highlights the **top 15 directors ranked by their average gross earnings**. Directors like **Chris Buck**, **David Yates**, and **Lee Unkrich** stand out, with their films generating impressive revenues on average—often over **\$1 billion**. This might reflect their association with major franchises like Disney, Harry Potter, or animated blockbusters.
+
+## Do Oscars Boost Box Office Revenue?
+
+This section explores whether winning or being nominated for an Oscar has any link to a movie’s financial success. I created a new column called `Oscar_Status` that classifies each film into one of three groups: **Oscar Winner**, **Nominated**, or **No Oscar**. Then, I used a boxplot to compare the gross revenue for each of these categories.
+
+```{r message=FALSE, warning=FALSE}
+#  Awards Influence: Oscar Impact on Revenue and Rating
+movie_data <- movie_data %>%
+  mutate(Oscar_Status = case_when(
+    oscars > 0 ~ 'Oscar Winner',
+    nominations > 0 ~ 'Nominated',
+    TRUE ~ 'No Oscar'
+  ))
+
+award_gross_plot <- plot_ly(movie_data, y = ~gross, color = ~Oscar_Status,
+                            colors = c('#F0E68C','#B0E0E6','#E6E6FA'),
+                            type = 'box') %>%
+  layout(title = 'Box Office Revenue by Oscar Status',
+         yaxis = list(title = 'Gross Revenue (USD)', tickformat = "$,"))
+award_gross_plot
+```
+
+From the boxplot above, we can observe that movies which **won or were nominated for Oscars tend to have higher average revenues** than those that didn’t receive any recognition. Oscar-winning films especially show a wider spread and higher median values compared to non-nominated ones.
+
+However, it’s also clear that **not all high-grossing movies win Oscars**, and some **Oscar winners may not perform well at the box office**. This suggests that while there is a trend, **other factors like genre, marketing, or franchise popularity also play a role**. The chart gives us a useful but balanced perspective on the commercial impact of awards.
+
+## Representation in Movies: Bechdel Test Results
+
+This pie chart shows how movies in our dataset perform on the **Bechdel Test**, which is a simple check to see how women are represented in films. A movie “passes” the test (marked as **"ok"**) if it features at least two named women who talk to each other about something other than a man.
+
+```{r message=FALSE, warning=FALSE}
+#Distribution of Movies by Bechdel Test Category 
+
+# Calculate percentages by clean_test category
+bechdel_distribution <- movie_data %>%
+  count(clean_test) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  arrange(desc(percent))
+
+# Plotly Pie Chart
+plot_ly(bechdel_distribution,
+        labels = ~clean_test,
+        values = ~percent,
+        type = 'pie',
+        textinfo = 'label+percent',
+        marker = list(colors = c("#C3FDB8", "#FFC3A0", "#FFDDC1", "#FF9AA2", "#E2F0CB")),
+        hoverinfo = 'label+percent') %>%
+  layout(title = "Distribution of Movies by Bechdel Test Category",
+         showlegend = TRUE)
+
+```
+
+From the chart:
+
+-   About **43.9%** of the movies passed the test (**ok**).
+
+-   The remaining **56.1%** failed in different ways:
+
+    -   **30.1%** had women but they didn’t talk (**notalk**),
+
+    -   **9.6%** only had women talking about men (**men**),
+
+    -   **8.7%** were **dubious** (unclear cases),
+
+    -   and **7.7%** had **no women** at all (**nowomen**).
+
+This tells us that **less than half of the movies provide meaningful female representation**, while the rest fall short in different aspects. It shows that although things might be improving, there is still a big gap when it comes to gender representation in films.
+
+## Bechdel Test vs. Financial Success
+
+This box plot shows how a movie’s performance in the **Bechdel Test** relates to its **gross box office revenue**. The Bechdel Test is a measure of gender representation, where a film "passes" if it has at least two named women who talk to each other about something other than a man.
+
+```{r message=FALSE, warning=FALSE}
+#  Bechdel Test vs. Financial Success
+bechdel_gross_plot <- plot_ly(movie_data, y = ~gross, x = ~binary,
+                              colors = c('#C3FDB8', '#F9B7FF'),
+                              type = 'box') %>%
+  layout(title = 'Gross Revenue by Bechdel Test Result',
+         xaxis = list(title = 'Bechdel Test Result'),
+         yaxis = list(title = 'Gross Revenue (USD)', tickformat = "$,"))
+bechdel_gross_plot
+```
+
+The box plot shows the distribution of revenues for both groups. At first glance, both "PASS" and "FAIL" categories have movies that earned very high revenue, showing that **passing the Bechdel Test is not a guaranteed indicator of box office success**. However, there are **more extreme outliers (very high revenue movies)** among the passing group, including top performers like *The Lion King*.
+
+The **medians** of the two groups seem quite close, meaning the typical revenue earned doesn’t differ drastically whether the movie passes the test or not. This suggests that while inclusivity and better gender representation are important, they are **not the sole drivers of financial performance**.
+
+## IMDb Ratings by Oscar Status
+
+This box plot explores how a movie’s **Oscar status** relates to its **IMDb audience ratings**. The films are categorized into three groups:
+
+-   **No Oscar** – movies that were not nominated.
+
+-   **Nominated** – movies that were nominated but did not win.
+
+-   **Oscar Winner** – movies that won at least one Oscar.
+
+```{r message=FALSE, warning=FALSE}
+#  IMDb Ratings by Oscar Status
+award_rating_plot <- plot_ly(movie_data, y = ~score, color = ~Oscar_Status,
+                             colors = c('#FFDAB9', '#E0FFFF', '#D3D3D3'),
+                             type = 'box') %>%
+  layout(title = 'IMDb Ratings by Oscar Status',
+         yaxis = list(title = 'IMDb Score'))
+award_rating_plot
+```
+
+From the plot, we can clearly see that **Oscar-winning movies tend to have higher IMDb scores**, followed closely by nominated films. Movies with **no Oscar recognition** have the lowest median ratings and a wider spread, suggesting more variability in quality.
+
+This pattern tells us that **audience perception (IMDb ratings) often aligns with critical acclaim (Oscar recognition)**. It supports the idea that films which perform well with critics and the Academy also tend to be appreciated by general audiences.
+
+In short, winning or being nominated for an Oscar is often a good sign of quality in the eyes of viewers.
+
+## Percentage of Movies Passing the Bechdel Test Over Time
+
+This plot shows how the percentage of movies passing the **Bechdel Test** has changed over the years. The Bechdel Test is a simple measure of gender representation in films — a movie passes if it features at least two named women who talk to each other about something other than a man.
+
+```{r message=FALSE, warning=FALSE}
+#  Bechdel Test Pass Rate Over Time
+bechdel_time <- movie_data %>%
+  group_by(year, binary) %>%
+  summarise(count = n()) %>%
+  group_by(year) %>%
+  mutate(percent = count/sum(count)*100) %>%
+  filter(binary == "PASS")
+
+bechdel_time_plot <- plot_ly(bechdel_time, x = ~year, y = ~percent,
+                             type = 'scatter', mode = 'lines+markers',
+                             line = list(color = '#FFC0CB')) %>%
+  layout(title = 'Percentage of Movies Passing the Bechdel Test Over Time',
+         xaxis = list(title = 'Year'),
+         yaxis = list(title = 'Pass Rate (%)'))
+bechdel_time_plot
+
+```
+
+From the chart, we can see that the pass rate has **fluctuated over time**, but there's a **general upward trend**. In earlier decades like the 1980s, the pass rate was often below 40%, but in recent years it has reached **above 60%** in some cases, indicating progress in gender representation.
+
+However, the line isn’t perfectly smooth — there are **ups and downs**, suggesting that while some years had strong representation, others fell behind. This inconsistency highlights that there’s still work to be done in consistently improving gender balance in film narratives.
+
+### Bechdel Test Pass Rate by Genre
+
+This bar chart breaks down the **Bechdel Test pass rates** by movie genre. It gives us insight into which genres are more likely to feature meaningful representation of women in their narratives.
+
+```{r message=FALSE, warning=FALSE}
+#  Genre-wise Bechdel Test Pass Rates
+genre_bechdel <- movie_data %>%
+  group_by(genre, binary) %>%
+  summarise(count = n()) %>%
+  mutate(percent = count / sum(count) * 100) %>%
+  filter(binary == "PASS")
+
+genre_bechdel_plot <- plot_ly(genre_bechdel, 
+                              x = ~reorder(genre, percent), 
+                              y = ~percent,
+                              type = 'bar',
+                              marker = list(color = '#AFEEEE')) %>%
+  layout(title = 'Bechdel Test Pass Rate by Genre',
+         xaxis = list(title = 'Genre'),
+         yaxis = list(title = 'Pass Rate (%)'),
+         margin = list(b = 120),
+         autosize = TRUE) %>%
+  layout(xaxis = list(tickangle = -45))
+genre_bechdel_plot
+```
+
+From the plot, we can observe that **Family** and **Thriller** genres have the **highest pass rates**, with nearly all movies in those categories passing the Bechdel Test. **Comedy**, **Drama**, and **Horror** also perform well, showing that movies in these genres often include conversations between female characters that aren’t centered around men.
+
+On the other hand, **Action** and **Animation** genres have the **lowest pass rates**, suggesting that these genres still struggle with representing female dialogue and relationships meaningfully. This kind of genre-based analysis helps highlight which areas of the film industry might benefit from more inclusive storytelling.
+
+## **Model 1: Linear Regression (Gross Revenue \~ Budget)**
+
+**Objective:**\
+Assess whether higher movie budgets significantly predict higher gross revenues.
+
+### **Descriptive insights:**
+
+In this model, we're using a simple **linear regression** where the dependent variable is `gross` (box office revenue) and the independent variable is `budget`. We previously noticed a **positive correlation** between these two variables, which suggested that movies with bigger budgets tend to earn more money. Now, we're using this regression to test if this relationship holds statistically.We've previously observed a positive correlation (`correlation`) between budget and gross revenue. Let's further quantify and test this relationship statistically.
+
+```{r message=FALSE, warning=FALSE}
+# Linear regression model (gross ~ budget)
+lm_budget <- lm(gross ~ budget, data = movie_data)
+summary(lm_budget)
+
+```
+
+The `summary(lm_budget)` output tells us how strong and significant this relationship is. If the coefficient for `budget` is positive and statistically significant (p-value \< 0.05), it means that **for every extra dollar spent on the budget, we expect an increase in revenue**, on average. This supports the idea that investing more money in production can lead to higher financial returns. However, we also acknowledge that there are exceptions, like *The Lion King* earning high revenue with a smaller budget, and *Superman Returns* with a big budget but lower returns.
+
+## **Model 2: Generalized Linear Model (IMDb Score \~ Oscars + Runtime + Bechdel Test Result)**
+
+**Objective:**\
+Explore how Oscar recognition, movie runtime, and gender representation (Bechdel Test results) affect IMDb audience ratings.
+
+Here we’re using a **generalized linear model (GLM)** to predict audience ratings (`score`). The independent variables are:
+
+-   `oscars`: Number of Oscars won
+
+-   `runtime`: Movie length in minutes
+
+-   `binary`: Whether the movie passed the Bechdel Test (PASS or FAIL)
+
+```{r message=FALSE, warning=FALSE}
+# Generalized linear model predicting IMDb score
+glm_score <- glm(score ~ oscars + runtime + binary, data = movie_data, family = gaussian())
+summary(glm_score)
+
+```
+
+This model helps us explore if these features **statistically influence audience perception**. The coefficient values from `summary(glm_score)` tell us the direction and magnitude of impact:
+
+-   A **positive coefficient for `oscars`** means Oscar-winning movies tend to get higher ratings.
+
+-   A **longer runtime** may slightly increase ratings, suggesting that deeper storytelling could be appreciated.
+
+-   If `binaryPASS` has a significant value, it implies that movies passing the Bechdel Test could influence viewer ratings, either positively or negatively.
+
+This gives us a data-driven perspective on how recognition, content, and representation shape public opinion.
+
+## **Model 3: Generalized Linear Model (Gross Revenue \~ Bechdel Result + Genre + Release Month)**
+
+**Objective:**\
+Analyze how gender representation, movie genre, and release month collectively influence box-office performance.
+
+This model is more complex. We know from earlier visual analyses that both **genre** and **release timing** can play a big role in how much a movie earns. Here, we also include the `binary` (Bechdel Test result) to see how **gender representation**contributes when combined with other factors.
+
+```{r message=FALSE, warning=FALSE}
+# First, create a 'month' column and ensure correct types
+movie_data <- movie_data %>%
+  mutate(
+    month = factor(month(released, label = TRUE, abbr = FALSE)),
+    binary = factor(binary),
+    genre = factor(genre)
+  )
+
+# Now safely check unique levels
+sapply(movie_data[c("binary", "genre", "month")], function(x) length(unique(x)))
+
+
+# Dynamically build formula based on available levels:
+formula_terms <- c()
+
+if(length(unique(movie_data$binary)) > 1) formula_terms <- c(formula_terms, "binary")
+if(length(unique(movie_data$genre)) > 1) formula_terms <- c(formula_terms, "genre")
+if(length(unique(movie_data$month)) > 1) formula_terms <- c(formula_terms, "month")
+
+# Build final formula safely:
+final_formula <- as.formula(paste("gross ~", paste(formula_terms, collapse = " + ")))
+
+# Check formula explicitly:
+print(final_formula)
+
+# Run GLM regression safely:
+glm_revenue <- glm(final_formula, data = movie_data, family = gaussian())
+summary(glm_revenue)
+
+
+```
+
+We use `month` (from the movie release date), `genre`, and `binary` as categorical variables. A **generalized linear model** is again used, and the summary tells us:
+
+-   Which genres tend to earn **more or less** at the box office.
+
+-   Whether **certain months** are better for release (e.g., summer or holiday seasons).
+
+-   If gender-inclusive movies (those passing the Bechdel Test) perform differently in terms of revenue.
+
+This kind of multivariate model is powerful because it lets us understand **multiple effects at once**, offering a broader and more realistic view of movie performance in the market.
+
+## **Conclusion**
+
+Through this analysis, I found that some factors like **higher budgets**, **Oscar recognition**, and **longer runtimes** are often linked with better performance — either in terms of revenue or ratings. I also discovered that **movies that pass the Bechdel Test**, which is a basic check for female representation, may not always make more money but can still have an impact on ratings and genre trends.
+
+The geographical and genre-based insights showed that the film industry is not only influenced by money and fame but also by **timing, content type, and representation**. Using both descriptive and inferential techniques allowed me to move beyond just observing data to actually testing and confirming ideas with evidence.
+
+Overall, this analysis helped me learn how to clean, explore, and model real-world data in R, and it showed how data can tell meaningful stories about culture and business through movies.
+
+## **References**
+
+-   Grijalva, D., *Movies Dataset*, Kaggle. Available at: <https://www.kaggle.com/datasets/danielgrijalvas/movies>.
+
+-   Addala, R., *Top 500–600 Movies of Each Year (1960–2024)*, Kaggle. Available at: <https://www.kaggle.com/datasets/raedaddala/top-500-600-movies-of-each-year-from-1960-to-2024>.
+
+-   FiveThirtyEight, 2014. *The Dollar and Cents Case Against Hollywood’s Exclusion of Women*. \[online\] FiveThirtyEight. Available at: <https://fivethirtyeight.com/features/the-dollar-and-cents-case-against-hollywoods-exclusion-of-women>.
+
+-   FiveThirtyEight, *Bechdel Test Dataset*, GitHub. Available at: <https://github.com/fivethirtyeight/data/blob/master/bechdel/movies.csv>.
